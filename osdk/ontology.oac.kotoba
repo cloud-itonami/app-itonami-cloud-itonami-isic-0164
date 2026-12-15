@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-0164
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.seedprocessingpropagationcoordination.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-0164")
+  (:iri-base "https://itonami.cloud/ns/seed-processing-propagation-coordination#")
+
+  (class :seed-processing-propagation-coordination/SeedLot
+    (:extends [:kotoba/Resource])
+    (:implements [:seed-processing-propagation-coordination/DomainGovernedArtifact])
+    (:primary-key :seed-processing-propagation-coordination/entityId)
+    (:required [:seed-processing-propagation-coordination/entityId :seed-processing-propagation-coordination/lotCode :seed-processing-propagation-coordination/cropSpecies :seed-processing-propagation-coordination/originFieldId :seed-processing-propagation-coordination/intakeTimestamp :seed-processing-propagation-coordination/grossWeightKg :seed-processing-propagation-coordination/moisturePercent])
+    (:invariant "A SeedLot must transition through intake → cleaning → grading → testing → labeling → shipment in strict order; no stage may be skipped or re")
+    (:meaning "governor"))
+
+  (class :seed-processing-propagation-coordination/ProcessingBatch
+    (:extends [:kotoba/Resource])
+    (:implements [:seed-processing-propagation-coordination/DomainGovernedArtifact])
+    (:primary-key :seed-processing-propagation-coordination/entityId)
+    (:required [:seed-processing-propagation-coordination/entityId :seed-processing-propagation-coordination/batchCode :seed-processing-propagation-coordination/stageName :seed-processing-propagation-coordination/equipmentId :seed-processing-propagation-coordination/startedAt :seed-processing-propagation-coordination/completedAt :seed-processing-propagation-coordination/operatorBadgeId])
+    (:invariant "A ProcessingBatch cannot be marked isCompliant=true unless all linked QualityAssessments show germinationRatePercent ≥ 85.0 and purityPercen")
+    (:meaning "governor"))
+
+  (class :seed-processing-propagation-coordination/QualityAssessment
+    (:extends [:kotoba/Resource])
+    (:implements [:seed-processing-propagation-coordination/DomainGovernedArtifact])
+    (:primary-key :seed-processing-propagation-coordination/entityId)
+    (:required [:seed-processing-propagation-coordination/entityId :seed-processing-propagation-coordination/assessmentCode :seed-processing-propagation-coordination/germinationRatePercent :seed-processing-propagation-coordination/purityPercent :seed-processing-propagation-coordination/moisturePercent :seed-processing-propagation-coordination/diseaseDetected :seed-processing-propagation-coordination/testedAt])
+    (:invariant "An EquipmentMaintenanceRecord with maintenanceType=corrective must be scheduled within 24 hours of a quality shortfall event on the linked P")
+    (:meaning "governor"))
+
+  (class :seed-processing-propagation-coordination/EquipmentMaintenanceRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:seed-processing-propagation-coordination/DomainGovernedArtifact])
+    (:primary-key :seed-processing-propagation-coordination/entityId)
+    (:required [:seed-processing-propagation-coordination/entityId :seed-processing-propagation-coordination/maintenanceCode :seed-processing-propagation-coordination/equipmentType :seed-processing-propagation-coordination/maintenanceType :seed-processing-propagation-coordination/scheduledAt :seed-processing-propagation-coordination/completedAt :seed-processing-propagation-coordination/technicianBadgeId])
+    (:invariant "A CertifiedSeedShipment cannot be dispatched unless its parent QualityAssessment has certificationStatus='certified' and the linked AuditLed")
+    (:meaning "governor"))
+
+  (class :seed-processing-propagation-coordination/CertifiedSeedShipment
+    (:extends [:kotoba/Resource])
+    (:implements [:seed-processing-propagation-coordination/DomainGovernedArtifact])
+    (:primary-key :seed-processing-propagation-coordination/entityId)
+    (:required [:seed-processing-propagation-coordination/entityId :seed-processing-propagation-coordination/shipmentCode :seed-processing-propagation-coordination/destinationFacilityId :seed-processing-propagation-coordination/totalWeightKg :seed-processing-propagation-coordination/shippedAt :seed-processing-propagation-coordination/certificationRef :seed-processing-propagation-coordination/isDelivered])
+    (:invariant "AuditLedgerEntry entries are append-only; once recordedAt is set, no property may be modified and entryHash must remain constant.")
+    (:meaning "governor"))
+
+  (class :seed-processing-propagation-coordination/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:seed-processing-propagation-coordination/DomainGovernedArtifact])
+    (:primary-key :seed-processing-propagation-coordination/entityId)
+    (:required [:seed-processing-propagation-coordination/entityId :seed-processing-propagation-coordination/entryHash :seed-processing-propagation-coordination/eventType :seed-processing-propagation-coordination/recordedAt :seed-processing-propagation-coordination/actorIdentity :seed-processing-propagation-coordination/payloadDigest])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An immutable, append-only audit record capturing governance decisions, advisory outputs, and operational events."))
+
+  (relation :seed-processing-propagation-coordination/seedLotContainsBatch
+    (:from :seed-processing-propagation-coordination/SeedLot)
+    (:to :seed-processing-propagation-coordination/ProcessingBatch)
+    (:foreign-key :seed-processing-propagation-coordination/entityId))
+
+  (relation :seed-processing-propagation-coordination/batchProducesAssessment
+    (:from :seed-processing-propagation-coordination/ProcessingBatch)
+    (:to :seed-processing-propagation-coordination/QualityAssessment)
+    (:foreign-key :seed-processing-propagation-coordination/entityId))
+
+  (relation :seed-processing-propagation-coordination/assessmentCertifiesShipment
+    (:from :seed-processing-propagation-coordination/QualityAssessment)
+    (:to :seed-processing-propagation-coordination/CertifiedSeedShipment)
+    (:foreign-key :seed-processing-propagation-coordination/entityId))
+
+  (relation :seed-processing-propagation-coordination/equipmentMaintainedByRecord
+    (:from :seed-processing-propagation-coordination/EquipmentMaintenanceRecord)
+    (:to :seed-processing-propagation-coordination/ProcessingBatch)
+    (:foreign-key :seed-processing-propagation-coordination/entityId))
+
+  (relation :seed-processing-propagation-coordination/ledgerRecordsEvent
+    (:from :seed-processing-propagation-coordination/AuditLedgerEntry)
+    (:to :seed-processing-propagation-coordination/SeedLot)
+    (:foreign-key :seed-processing-propagation-coordination/entityId))
+
+  (action :seed-processing-propagation-coordination/register-seed-lot-intake
+    (:target :seed-processing-propagation-coordination/SeedLot)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Registers a new seed lot at the facility upon physical receipt, recording weight, moisture, and origin data."))
+
+  (action :seed-processing-propagation-coordination/initiate-processing-batch
+    (:target :seed-processing-propagation-coordination/ProcessingBatch)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new processing batch for a seed lot, assigning equipment and scheduling the next processing stage."))
+
+  (action :seed-processing-propagation-coordination/submit-quality-assessment
+    (:target :seed-processing-propagation-coordination/QualityAssessment)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Records lab results for germination rate, purity, moisture, and disease testing on a seed lot."))
+
+  (action :seed-processing-propagation-coordination/schedule-equipment-maintenance
+    (:target :seed-processing-propagation-coordination/EquipmentMaintenanceRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Schedules preventive, corrective, or calibration maintenance for a piece of processing equipment."))
+
+  (action :seed-processing-propagation-coordination/dispatch-certified-shipment
+    (:target :seed-processing-propagation-coordination/CertifiedSeedShipment)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Dispatches a certified seed shipment to a propagation facility after all quality assessments pass."))
+
+  (action :seed-processing-propagation-coordination/append-audit-ledger-entry
+    (:target :seed-processing-propagation-coordination/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends an immutable entry to the audit ledger recording a governance decision, advisory output, or state transition."))
+
+)
